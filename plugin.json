@@ -1,7 +1,7 @@
 {
   "name": "orbit-mesh",
-  "version": "0.1.0",
-  "description": "Orbit shows assignments, active assistants, quotas and a Bot Playground with optional music. Requires a local program for read-only summaries. Remote data on Mac may require an authorized foreground sync.",
+  "version": "0.1.1",
+  "description": "Orbit shows assignments, active assistants, quotas and a Bot Playground with optional music. Requires a local program for read-only summaries. Remote details require a Mira-authorized sync on both Windows and Mac.",
   "author": {
     "name": "Yuri Gong"
   },
@@ -13,7 +13,7 @@
       "displayName": "Orbit",
       "displayNameZh": "星轨",
       "icon": "pro.mira/assets/orbit.png",
-      "descriptionZh": "任务交给了谁？沿蓝线看派发，沿绿线找正在工作的助手。查看会员用量和重置时间，点亮唱片，逛逛 Bot 游乐场。需运行本机程序和服务读取摘要。Mac 可能只显示其他设备在线，远端详情依赖授权同步。",
+      "descriptionZh": "任务交给了谁？沿蓝线看派发，沿绿线找正在工作的助手。查看会员用量和重置时间，点亮唱片，逛逛 Bot 游乐场。需运行本机程序和服务读取摘要。Windows 和 Mac 均可能只显示其他设备在线，远端详情依赖 Mira 授权同步。",
       "requires": {
         "host": "local",
         "os": [

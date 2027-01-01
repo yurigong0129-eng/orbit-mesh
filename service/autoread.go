@@ -4,19 +4,43 @@ import "sync"
 
 // A native service can't acquire a conversation midway through its lifetime.
 // Don't repeat rejected probes on every tile and every refresh.
+type probeJob struct {
+	done chan struct{}
+	info M
+}
+
 var probe struct {
+	pending map[string]*probeJob
 	sync.Mutex
-	noIdentity bool
+	blocked string
 }
 
 func networkStatus(target string) M {
 	probe.Lock()
-	defer probe.Unlock()
-	if probe.noIdentity {
-		return M{"orbitStatus": "noConversation"}
+	if probe.blocked != "" {
+		defer probe.Unlock()
+		return M{"orbitStatus": probe.blocked}
 	}
+	if j := probe.pending[target]; j != nil {
+		probe.Unlock()
+		<-j.done
+		return j.info
+	}
+	if probe.pending == nil {
+		probe.pending = make(map[string]*probeJob)
+	}
+	j := &probeJob{done: make(chan struct{})}
+	probe.pending[target] = j
+	probe.Unlock()
 	info := cli("spaces", "status", "--on", target)
-	probe.noIdentity = info["orbitStatus"] == "noConversation"
+	probe.Lock()
+	defer probe.Unlock()
+	j.info = info
+	delete(probe.pending, target)
+	close(j.done)
+	if s := str(info["orbitStatus"]); s == "noConversation" || s == "caller" {
+		probe.blocked = s
+	}
 	return info
 }
 
@@ -29,7 +53,7 @@ func readOnDemand(n Network, id string, last Result, now int64, status func(stri
 	if last.At > now+15000 {
 		last = Result{}
 	}
-	if last.At > 0 && now-last.At < 23500 && last.Error == "" {
+	if last.At > 0 && now-last.At < 12000 && last.Error == "" {
 		return last
 	}
 	info := status(id)
@@ -62,19 +86,31 @@ func readOnDemand(n Network, id string, last Result, now int64, status func(stri
 		}
 	}
 	switch info["orbitStatus"] {
+	case "caller":
+		return fallback("设备在线，Mira 未识别后台程序。请由本人在已授权会话中同步")
 	case "noConversation":
-		return fallback("Mira 要求由已授权会话发起同步")
+		if last.Error == expiredDetail {
+			return Result{Error: expiredDetail + "。请从本人终端或已授权会话启动"}
+		}
+		if last.At == 0 {
+			return Result{Error: "设备在线，等待本人终端或已授权会话首次同步"}
+		}
+		return fallback("正在显示最近的同步结果。请在本人终端或已授权会话中继续同步")
 	case "timeout":
 		return fallback("同步超时")
 	}
 	return fallback("尚未收到组网同步结果")
 }
-func onDemand(n Network, id string) Result {
-	old := remote(n, id)
-	r := readOnDemand(n, id, old, ms(), networkStatus, project)
+func onDemand(n Network, id string, k part) Result {
+	old := remote(n, id, k)
+	if !k.due(old, ms()) {
+		return old
+	}
+	r := readOnDemand(n, id, old, ms(), networkStatus, func(n Network, id string, facts M) Result { return project(n, id, facts, k) })
+	r = mergeRefresh(k, old, r, ms())
 	if r.Error == "" && r.At > old.At {
-		if p := packed(r); p != "" {
-			bridge("storage.set", M{"key": "mesh." + key(id), "value": p, "scope": "user"})
+		if !storeSample(n, id, k, r) {
+			r.Note = "本次读取成功，未能写入本机缓存"
 		}
 	}
 	return r

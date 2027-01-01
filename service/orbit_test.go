@@ -101,7 +101,8 @@ func TestLocalRead(t *testing.T) {
 	if n.Error != "" {
 		t.Fatal(n.Error)
 	}
-	v := snapshot(n)
+	v := localActivity(n)
+	v.Quotas = localHistory(n).Quotas
 	t.Log("nodes", len(n.Nodes), "bots", len(v.Bots["bots"].([]M)), "sessions", len(v.Bots["sessions"].([]M)), "limits", len(v.Quotas["rows"].([]M)))
 	if v.Bots["read"] != true || v.Quotas["accounts"] != true || len(v.Bots["sessions"].([]M)) == 0 {
 		t.Fatal("unavailable")

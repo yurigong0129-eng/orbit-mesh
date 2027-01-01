@@ -8,7 +8,9 @@
 
 ![星轨总览与 Bot 游乐场，演示数据](pro.mira/assets/shot-1.png)
 
-> **0.1.0 组网限制**　Mac 上可能看得到其他电脑在线，却读不到其助手、会话和用量。Mira 要求同步过程具备组网调用身份，Windows 也受此限制。页面每约 30 秒刷新本机数据，跨机详情取自最近一次成功的授权同步。超过 90 秒取消远端运行高亮，超过 1 小时或设备离线停止展示。空白或未同步不计为零。安装和上架都不保证持续刷新远端数据。
+> **0.1.1 更新**　助手和会话先显示，额度和近 30 天用量独立更新。页面可见时约每 15 秒检查一次活动，约每 5 分钟检查一次用量。点击顶部的同步说明，可分别查看每台电脑两项数据的采样时间。
+>
+> **组网授权**　Windows 和 Mac 上都可能只看见设备在线。跨机详情需要 Mira 认可当前同步程序的组网身份。远端状态超过 90 秒停止高亮，摘要超过 1 小时或设备离线时隐藏。缺失的用量不计为零。关闭页面不会启动后台同步。
 
 ## 一次派发，两路回音
 
@@ -42,10 +44,11 @@
 
 - 支持 Mira 0.1.2 及以上的本地主机，Windows x64 和 Apple 芯片 Mac。由主机所有者批准「在电脑上运行程序」及本机服务，从应用打开。桌面和网页使用同一份页面。
 - 安装的 Go 程序通过 Mira 本机 CLI 读取本人可见的设备、助手与路由、会员额度和用量摘要。页面只能调用三项只读工具。星轨不修改助手、路由、付费或账号配置，不添加开机项或定时自动化。
-- 远端详情有赖于本人授权。可在本人终端进入插件的 `pro.mira` 目录，在 Windows 执行 `.\orbit.exe sync`，在 Mac 执行 `./orbit sync`。将 `sync` 换成 `watch` 可在前台定期同步，按 Ctrl+C 停止。对端需由本人拥有、已连接且在线，使用 Mira 默认本机端口 4970。Mira 会记录组网操作。
+- 首次连接时，请确认两台设备由本人拥有、已加入组网且在线，远端使用 Mira 默认端口 4970。在需要查看数据的电脑上打开星轨。若详情为空，可以在该机由本人发起的已授权 Mira 会话中请求「请运行已安装发布版星轨的 sync 同步一次」，完成后点刷新。同步只更新发起电脑上当前所有者的个人缓存。
+- 也可在 Mira 认可的本人终端进入已安装插件的 `pro.mira` 目录，在 Windows 运行 `.\orbit.exe sync`，在 Mac 运行 `./orbit sync`。换成 `watch` 可在前台定期检查，按 Ctrl+C 停止。如果 Mira 未识别调用程序或拒绝访问，请检查授权。Mira 会记录组网操作。
 - 程序在本机分析最近的组网操作记录。遇到带明确追踪标识的调用时，读取发起会话对应轮次的本地工具回执来匹配目标。页面不接收完整对话、命令、密钥或绝对路径。个人插件存储保存偏好、设置的月费和最近的远端摘要，界面展示采样时间。审核细节见 [REVIEW.md](REVIEW.md)。
 - 在 Mira 停用或卸载星轨即可停止页面和本机服务。若另开了前台同步窗口，也请关闭它。
 
 ## Orbit for Mira
 
-Follow assignments, returns and active sessions across your authorized computers. Compare estimated 30-day usage to monthly subscription costs and visit the Bot Playground. Requires local execution and service approval. On Mac, peers can appear online without current details. Windows is subject to the same Mira caller checks. Remote data is sampled, not guaranteed live. See [build and review notes](REVIEW.md).
+Follow assignments, returns and active sessions across your authorized computers. Compare estimated 30-day usage to monthly subscription costs and visit the Bot Playground. Requires local execution and service approval. The visible page checks activity roughly every 15 seconds and usage every five minutes. On both Windows and Mac, an online peer may lack details until a Mira-authorized sync succeeds. See [build and review notes](REVIEW.md).

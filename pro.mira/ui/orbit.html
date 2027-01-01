@@ -4217,12 +4217,13 @@ function summary() {
       (d) =>
         !d.pending &&
         (d.problem ||
+          d.qProblem ||
           d.state !== "online" ||
           !d.allowed ||
           !d.b?.read ||
-          !d.q?.accounts),
+          (!d.ticket && !d.q?.accounts)),
     )
-    .map((d) => d.name + " · " + (error(d) || "额度读取不全"));
+    .map((d) => d.name + " · " + (error(d) || d.qProblem || "额度读取不全"));
   $("coverage").innerHTML = fatal
     ? ""
     : nodes.length
@@ -4259,7 +4260,7 @@ function summary() {
       ? "上次检查 " + time(last, false)
       : "";
   $("refresh").disabled = busy;
-  $("foot").textContent = "本机约每 30 秒刷新 · 远端按同步时间显示";
+  $("foot").textContent = "助手约 15 秒检查一次 · 用量约 5 分钟更新 · 远端以采样时间为准";
   if (!busy && nodes.length)
     app?.ui?.status?.(
       warn ? "低额度" : "星轨",
@@ -5020,7 +5021,7 @@ const aliases = (agent) =>
 const sharedClaude = (pool) => /^claude\s*\/\s*gpt$/i.test(pool);
 const poolName = (pool) => (sharedClaude(pool) ? "Claude" : pool);
 const isPool = (q) => !!q.pool && !/^(默认账号|账号\s*\d+)$/u.test(q.pool);
-const sampleTime = (q) => q.captured || q.d.at || 0;
+const sampleTime = (q) => q.captured || q.d.qAt || 0;
 const usable = (q) => !pastWindow(q) && q.value != null;
 const chooseSample = (a, b) =>
   Number(usable(b)) - Number(usable(a)) ||
@@ -5268,7 +5269,7 @@ function ledger() {
   else if (filter === "reset") body = ledgerRows([...overview, ...extras]);
   else
     body = (overview.length ? memberCards(overview) : "") + ledgerRows(extras);
-  const pending = nodes.some((d) => allowed(d) && d.pending);
+  const pending = nodes.some((d) => allowed(d) && d.ticket);
   const missing = accounts.length - ready.length;
   let note = quotaMode
     ? "逐台展示来源读数。点数到期与会员重置分开显示。"
@@ -5359,16 +5360,20 @@ function detail(id, focus = true) {
     openId = id;
     el.hidden = false;
     el.innerHTML =
-      '<div class="hrow"><h2>同步组网摘要</h2><button class="icon" aria-label="关闭详情" data-act="close">×</button></div><h3>当前电脑</h3><p>打开页面时读取一次，页面可见时约每 30 秒检查一次。</p><h3>其他电脑</h3><p>Mac 上可能只看到设备在线，读不到其他电脑的详情。Windows 也受 Mira 组网权限限制。页面刷新不能代替已授权的前台同步。</p><p>助手、会话、路由和用量按实际采样时间展示，超过 90 秒不再高亮工作状态，超过 1 小时或设备离线时停止展示。</p><h3>最近一次成功</h3>' +
+      '<div class="hrow"><h2>同步组网摘要</h2><button class="icon" aria-label="关闭详情" data-act="close">×</button></div><h3>刷新频率</h3><p>页面可见时约每 15 秒检查助手和会话，约每 5 分钟检查额度和近 30 天用量。两项分开显示采样时间。</p><h3>其他电脑</h3><p>Windows 和 Mac 都需要 Mira 组网授权。若只看到在线状态，请在本人已授权的 Mira 会话中运行星轨同步，再点刷新。关掉页面后不会自动同步。</p><p>远端状态超过 90 秒停止高亮，详情超过 1 小时或设备离线时隐藏。缺少数据不会按零计算。</p><h3>各设备最近采样</h3>' +
       nodes
         .map(
           (d) =>
             '<div class="pair"><span>' +
             esc(d.name) +
             "</span><b>" +
-            time(d.at) +
+            "助手 " + (d.at ? time(d.at, false) : "—") +
+            "　用量 " + (d.qAt ? time(d.qAt, false) : d.ticket ? "读取中" : "—") +
             "</b></div>" +
-            (d.here ? "" : '<p class="sub">'+esc(d.problem || d.syncNote || (d.at ? "已同步" : "等待首次采样"))+'</p>'),
+            '<p class="sub">' + esc(
+              [...new Set([error(d) || d.syncNote, d.qProblem || d.qNote].filter(Boolean))].join(" · ") ||
+              (d.at ? "已读取" : "等待首次采样")
+            ) + "</p>",
         )
         .join("");
     if (focus) el.focus();
@@ -5489,7 +5494,7 @@ function detail(id, focus = true) {
         ? pair("下批到期", num(q.part) + " 点 · " + time(q.expires))
         : "") +
       pair("来源采样", time(q.captured)) +
-      pair("上次检查", time(d.at)) +
+      pair("上次检查", time(d.qAt)) +
       memberEvidence(q) +
       "<h3>配置关联的 Bot</h3>" +
       (q.devices
@@ -6285,7 +6290,6 @@ const usage = (() => {
       if (
         seen.has(d.id) ||
         !d.q?.usage ||
-        d.problem ||
         !d.allowed ||
         d.state !== "online" ||
         !Number.isFinite(d.q.usage.costUsd)
@@ -6421,7 +6425,7 @@ const usage = (() => {
       k: d.name,
       cost: v.items.includes(d) ? d.q.usage.costUsd : null,
       calls: v.items.includes(d) ? d.q.usage.calls : null,
-      at: d.at,
+      at: d.qAt,
     }));
     function table(title, rows) {
       return `<section class="u-table"><h3>${title}</h3>${rows.map((r) => `<div><span>${esc(r.k)}${r.at && r.calls !== null ? "<small> · " + time(r.at, false) + "</small>" : ""}</span><small>${r.calls === null ? "等同步" : num(r.calls) + " 次"}</small><b>${money(r.cost)}</b></div>`).join("") || "<small>暂无记录</small>"}</section>`;
@@ -6519,7 +6523,7 @@ const usage = (() => {
       dialog.replaceChildren();
     },
     mount(el) {
-      if (!nodes.some((d) => d.q?.usage) && busy && !last) return;
+      if (!nodes.some((d) => d.q?.usage) && nodes.some((d) => d.ticket)) return;
       el.insertAdjacentHTML("afterbegin", header(summaryOf()));
       if (
         dialog.open &&
@@ -7038,16 +7042,66 @@ function clearData() {
   scope = "";
   closeDetail();
 }
+const activityInterval = 15000, usageInterval = 300000;
+const sampleValid = (at) => Number.isFinite(at) && at > 0 &&
+  at <= Date.now() + 15000 && Date.now() - at < 3600000;
+const refused = (e) => ["not_allowed", "not_open_to_you"].includes(e?.code) ||
+  /权限|拒绝|所有者|身份|未授权|尚未授权|不可用/.test(e?.error || "");
+function denyDevice(d, message) {
+  d.b = d.q = d.ticket = null;
+  d.at = d.qAt = d.qNext = 0;
+  d.problem = message || "此设备未授权";
+  d.qProblem = d.qNote = d.syncNote = "";
+  d.denied = true;
+  usage.close();
+  if (openId && openId !== "info") closeDetail();
+}
+async function collect(read, op, id) {
+  try {
+    return await read(op, id);
+  } catch (e) {
+    return { error: "本次未能读取", code: e?.code };
+  }
+}
+// Keep a ticket only while this exact owner and device remain visible.
+// An older usage reply must never re-populate an offline or revoked device.
+async function refreshUsage(read, id, ticket) {
+  const result = await collect(read, "read_quotas", id);
+  const d = nodes.find((x) => x.id === id && x.ticket === ticket);
+  if (!d || document.hidden) return;
+  d.ticket = null;
+  if (refused(result)) {
+    denyDevice(d, result.error);
+  } else if (result.error || !result.data || !sampleValid(result.at)) {
+    d.qProblem = result.error || "暂未读到有效用量";
+    d.qNext = Date.now() + 60000;
+    if (!sampleValid(d.qAt) || (result.data && !sampleValid(result.at)) || /超过 1 小时/.test(d.qProblem)) {
+      d.q = null;
+      d.qAt = 0;
+    }
+  } else {
+    d.q = result.data;
+    d.qAt = result.at;
+    d.os ||= result.os;
+    d.qNote = result.syncNote || "";
+    d.qProblem = "";
+    d.qNext = Math.max(Date.now() + 60000, d.qAt + usageInterval);
+  }
+  prepareNetwork();
+  render();
+}
 async function refresh(manual = false) {
   if (busy || document.hidden) return;
   const seq = ++run;
   busy = true;
   let slot = "";
+  const pendingUsage = [];
   render();
   try {
     if (!app?.me || !app.service?.call)
       throw Error("请在已启用星轨的 Mira 主机中打开");
     const me = await app.me();
+    if (seq !== run) return;
     if (!["admin", "owner"].includes(me.role) || !me.id)
       throw Error("此版本仅供主机所有者查看");
     if (owner !== me.id) {
@@ -7085,9 +7139,15 @@ async function refresh(manual = false) {
         if (d.state === "online" && d.allowed)
           Object.assign(d, {
             pending: true,
-            b: old?.b,
-            q: old?.q,
-            at: old?.at,
+            b: sampleValid(old?.at) ? old.b : null,
+            at: sampleValid(old?.at) ? old.at : 0,
+            q: sampleValid(old?.qAt) ? old.q : null,
+            qAt: sampleValid(old?.qAt) ? old.qAt : 0,
+            qNext: old?.qNext || 0,
+            qNote: old?.qNote,
+            qProblem: old?.qProblem,
+            ticket: old?.ticket,
+            problem: old?.problem,
             syncNote: old?.syncNote,
             os: old?.os || d.os,
           });
@@ -7095,63 +7155,47 @@ async function refresh(manual = false) {
       });
     prepareNetwork();
     if (!previous.length) fitNext = true;
+    if (previous.some((o) => (o.b || o.q) && !nodes.some((d) => d.id === o.id && d.pending))) {
+      usage.close();
+      if (openId && openId !== "info") closeDetail();
+    }
     for (const d of nodes)
       if (!d.here && (!d.allowed || d.state === "offline"))
-        app.storage.remove("mesh." + d.id, { scope: "user" }).catch(() => {});
+        for (const prefix of ["mesh.", "mesh.activity.", "mesh.usage."])
+          app.storage.remove(prefix + d.id, { scope: "user" }).catch(() => {});
     if (scope && !nodes.some((d) => d.id === scope)) scope = "";
     render();
-    await Promise.all(
-      nodes
-        .filter((d) => d.pending)
-        .map(async (d) => {
-          try {
-            const [bots, quota] = await Promise.all([
-              read("list_bots", d.id),
-              read("read_quotas", d.id),
-            ]);
-            if (seq !== run) return;
-            if (bots.error || quota.error) {
-              d.problem = bots.error || quota.error;
-              if (
-                /权限|拒绝|所有者|身份|未授权|尚未授权|不可用|等待本人|已授权会话/.test(
-                  d.problem,
-                ) ||
-                (!d.here && Date.now() - d.at > 3600000)
-              ) {
-                d.b = null;
-                d.q = null;
-                d.at = 0;
-              }
-            } else {
-              Object.assign(d, {
-                os: bots.os,
-                b: bots.data,
-                q: quota.data,
-                at: bots.at,
-                syncNote: bots.syncNote || "",
-                problem: "",
-              });
-            }
-          } catch (e) {
-            d.problem = "本次未能读取";
-            if (
-              e.code === "not_allowed" ||
-              e.code === "not_open_to_you" ||
-              (!d.here && Date.now() - d.at > 3600000)
-            ) {
-              d.b = d.q = null;
-              d.at = 0;
-            }
-          } finally {
-            d.pending = false;
-            if (seq === run) {
-              prepareNetwork();
-              if (!previous.length) fitNext = true;
-              render();
-            }
+    const online = nodes.filter((d) => d.pending);
+    const updates = online.map(async (d) => {
+      const bots = await collect(read, "list_bots", d.id);
+      if (seq !== run || document.hidden) return;
+      d.pending = false;
+      if (refused(bots)) {
+        denyDevice(d, bots.error);
+      } else if (!d.denied) {
+        if (bots.error || !bots.data || !sampleValid(bots.at)) {
+          d.problem = bots.error || "暂未读到有效助手状态";
+          if (!sampleValid(d.at) || (bots.data && !sampleValid(bots.at)) || /超过 1 小时/.test(d.problem)) {
+            d.b = null;
+            d.at = 0;
           }
-        }),
-    );
+        } else {
+          Object.assign(d, {
+            os: bots.os, b: bots.data, at: bots.at,
+            syncNote: bots.syncNote || "", problem: "",
+          });
+        }
+      }
+      prepareNetwork();
+      if (!previous.length) fitNext = true;
+      render();
+    });
+    for (const d of online) {
+      if (d.ticket || (!manual && d.qNext > Date.now())) continue;
+      d.ticket = {};
+      pendingUsage.push(refreshUsage(read, d.id, d.ticket));
+    }
+    await Promise.all(updates);
     if (seq !== run) return;
     last = Date.now();
     if (manual && nodes.some((d) => d.problem)) notify("部分设备未能刷新");
@@ -7163,10 +7207,13 @@ async function refresh(manual = false) {
       : String(e.message || "暂时无法读取组网").slice(0, 80);
     if (manual) notify("未能刷新星轨");
   } finally {
-    if (slot)
-      try {
-        await app.storage.remove(slot, { scope: "user" });
-      } catch {}
+    if (slot) {
+      Promise.allSettled(pendingUsage).then(async () => {
+        try {
+          await app.storage.remove(slot, { scope: "user" });
+        } catch {}
+      });
+    }
     if (seq === run) {
       busy = false;
       render();
@@ -7183,5 +7230,5 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 refresh();
-setInterval(() => refresh(), 30000);
+setInterval(() => refresh(), activityInterval);
 </script></body></html>

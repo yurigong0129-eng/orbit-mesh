@@ -10,22 +10,18 @@ import (
 	"time"
 )
 
-func snapshot(n Network) Result {
-	var a, s, traffic, stats, rules, space, credit, relay, models M
-	var accounts, usage []M
+func localActivity(n Network) Result {
+	var a, s, traffic, rules M
 	parallel(func() { a = frame("chatAssistants", "chatAssistantList", M{}) },
 		func() {
 			s = frame("listSessions", "sessions", M{"scope": "global", "limit": 2000, "archived": "exclude"})
 		},
 		func() { traffic = cli("traffic", "calls", "--hours", "24", "--limit", "500") },
-		func() { stats = cli("traffic", "stats", "--route", "own", "--days", "30", "--group-by", "model") },
-		func() { rules = cli("chat", "routing", "show") },
-		func() { accounts = call("listAccounts", M{"away": true, "fresh": false}) },
-		func() { usage = arr(frame("getUsage", "usage", M{"away": true, "fresh": false})["usage"]) },
-		func() { space = obj(frame("getSpaceCredit", "spaceCredit", M{"nodeId": n.Here})["view"]) },
-		func() { credit = obj(frame("getCreditActivity", "creditActivity", M{})["activity"]) },
-		func() { relay = obj(frame("getRelay", "relay", M{})["relay"]) },
-		func() { models = frame("getModelLayer", "modelLayer", M{"balances": false}) })
+		func() { rules = cli("chat", "routing", "show") })
+	if a == nil || s == nil {
+		return Result{Error: "暂时未读到助手或会话状态"}
+	}
+	at := ms()
 	assistant := arr(a["assistants"])
 	for _, b := range assistant {
 		if b["id"] == "matrix" && b["uses"] == nil {
@@ -33,10 +29,23 @@ func snapshot(n Network) Result {
 		}
 	}
 	bots := botView(a, s, traffic, rules, n.Owner)
+	return Result{Bots: bots, OS: runtime.GOOS, At: at}
+}
+
+func localHistory(n Network) Result {
+	var stats, space, credit, relay, models M
+	var accounts, usage []M
+	parallel(func() { stats = cli("traffic", "stats", "--route", "own", "--days", "30", "--group-by", "model") },
+		func() { accounts = call("listAccounts", M{"away": true, "fresh": false}) },
+		func() { usage = arr(frame("getUsage", "usage", M{"away": true, "fresh": false})["usage"]) },
+		func() { space = obj(frame("getSpaceCredit", "spaceCredit", M{"nodeId": n.Here})["view"]) },
+		func() { credit = obj(frame("getCreditActivity", "creditActivity", M{})["activity"]) },
+		func() { relay = obj(frame("getRelay", "relay", M{})["relay"]) },
+		func() { models = frame("getModelLayer", "modelLayer", M{"balances": false}) })
 	accounts = withGrokUsage(accounts, usage)
 	q := quotaView(accounts, space, credit, relay, models, n)
 	q["usage"] = usageView(stats, accounts)
-	return Result{Bots: bots, Quotas: q, OS: runtime.GOOS, At: ms()}
+	return Result{Quotas: q, OS: runtime.GOOS, At: ms()}
 }
 
 // Grok's subscription is reported by the usage panel even when there is no

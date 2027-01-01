@@ -24,7 +24,7 @@ type M = map[string]any
 
 var plugin = "orbit-mesh@direct"
 
-const version = "0.1.0"
+const version = "0.1.1"
 
 // Bind the private storage challenge to the installed copy. A catalog
 // installation must never borrow the development copy's authorization.
@@ -122,7 +122,7 @@ func setup() bool {
 	return port != ""
 }
 
-var slots = make(chan struct{}, 1)
+var slots = make(chan struct{}, 2)
 
 func cli(args ...string) M {
 	if args[0] != "spaces" {
@@ -143,9 +143,12 @@ func cli(args ...string) M {
 	hide(cmd)
 	cmd.WaitDelay = 1 * time.Second
 	b, e := cmd.Output()
-	if args[0] == "spaces" && len(args) > 1 && args[1] == "status" && e != nil {
+	if args[0] == "spaces" && e != nil {
 		if ex, ok := e.(*exec.ExitError); ok {
 			message := strings.ToLower(string(ex.Stderr))
+			if strings.Contains(message, "could not tell which program is asking") {
+				return M{"orbitStatus": "caller"}
+			}
 			if strings.Contains(message, "conversation") || strings.Contains(message, "not a session") {
 				return M{"orbitStatus": "noConversation"}
 			}
@@ -197,10 +200,12 @@ type Network struct {
 	Error   string
 }
 
+const missingNetwork = "组网接口未返回，请重试"
+
 func network(f M, owner string) Network {
 	n := Network{Here: str(f["here"]), Owner: owner, Targets: map[string]string{}}
 	if f == nil {
-		n.Error = "组网接口未返回，请重试"
+		n.Error = missingNetwork
 		return n
 	}
 	if n.Here == "" || f["available"] != true {
@@ -291,7 +296,7 @@ type Result struct {
 type Job struct {
 	done  chan struct{}
 	value Result
-	start int64
+	until int64
 }
 
 var mu sync.Mutex
@@ -300,21 +305,27 @@ var jobs = map[string]*Job{}
 func cached(id string, ttl int64, fn func() Result) Result {
 	mu.Lock()
 	for k, j := range jobs {
-		if ms()-j.start > 60000 {
+		if j.until > 0 && ms() >= j.until {
 			delete(jobs, k)
 		}
 	}
 	j := jobs[id]
-	if j != nil && ms()-j.start < ttl {
+	if j != nil {
 		mu.Unlock()
 		<-j.done
 		return j.value
 	}
-	j = &Job{done: make(chan struct{}), start: ms()}
+	j = &Job{done: make(chan struct{})}
 	jobs[id] = j
 	mu.Unlock()
-	defer close(j.done)
 	j.value = fn()
+	mu.Lock()
+	defer mu.Unlock()
+	if j.value.Error != "" || j.value.Note != "" {
+		ttl = min(ttl, 3000)
+	}
+	j.until = ms() + ttl
+	close(j.done)
 	return j.value
 }
 func execTool(name string, args M) M {
@@ -341,11 +352,22 @@ func execTool(name string, args M) M {
 	if id == "" {
 		return M{"error": "此设备不可用或未授权"}
 	}
-	v := cached(n.Owner+"/"+id, 23500, func() Result {
+	kind := activity
+	if name == ops[2] {
+		kind = history
+	}
+	ttl := int64(5000)
+	if kind == history && id == n.Here {
+		ttl = historyEvery.Milliseconds()
+	}
+	v := cached(n.Owner+"/"+id+"/"+string(kind), ttl, func() Result {
 		if id == n.Here {
-			return snapshot(n)
+			if kind == history {
+				return localHistory(n)
+			}
+			return localActivity(n)
 		}
-		return onDemand(n, id)
+		return onDemand(n, id, kind)
 	})
 	if v.Error != "" {
 		return M{"error": v.Error}
@@ -354,7 +376,7 @@ func execTool(name string, args M) M {
 	if name == ops[2] {
 		payload = v.Quotas
 	} else if id == n.Here {
-		// A dispatch can begin or finish before the 23.5-second snapshot expires.
+		// A dispatch can begin or finish before the activity sample expires.
 		// Keep the cached map immutable across concurrent requests.
 		payload = M{}
 		for k, item := range v.Bots {

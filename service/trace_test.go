@@ -76,7 +76,7 @@ func TestVisibleLocalTraces(t *testing.T) {
 	if n.Error != "" {
 		t.Fatal(n.Error)
 	}
-	data := snapshot(n)
+	data := localActivity(n)
 	edges := readDispatches(n, data.Bots)
 	t.Logf("outbound bot events %d", len(edges))
 	for _, item := range edges {
