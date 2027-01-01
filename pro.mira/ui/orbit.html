@@ -2490,6 +2490,275 @@ footer {
   }
 }
 
+/* The playhead stays fixed as the grooves turn behind it. */
+header .brand,
+header .tools {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.music {
+  --level: 25%;
+  --highlight: #ffbe43;
+  display: flex;
+  align-items: center;
+  height: 36px;
+  border: 2px solid var(--inkedge);
+  border-radius: 22px;
+  background: var(--frame);
+  color: var(--ink-1);
+  box-shadow: 2px 3px 0 var(--blue);
+  padding-right: 10px;
+  font-weight: 600;
+  margin-inline: 5px 2px;
+  white-space: nowrap;
+}
+.music[data-mode="on"] {
+  box-shadow: 2px 3px 0 var(--coral);
+}
+.music button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  border-radius: 18px;
+}
+#musicPower {
+  gap: 7px;
+  margin-left: -5px;
+  font-size: 13px;
+  padding-right: 10px;
+  position: relative;
+}
+#musicPower::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  width: 1px;
+  height: 15px;
+  background: var(--line-2);
+}
+.record {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  overflow: visible;
+}
+.record-face {
+  transform-origin: 22px 22px;
+}
+.record-pause,
+.vol-zero,
+.music[data-volume="none"] .vol-one,
+.music:not([data-volume="high"]) .vol-two {
+  display: none;
+}
+.music[data-volume="none"] .vol-zero,
+.music:not([data-mode="off"]) .record-pause {
+  display: block;
+}
+.music:not([data-mode="off"]) .record-play {
+  display: none;
+}
+.music:not([data-mode="off"]) .record-label {
+  fill: #2a58c0;
+}
+#musicPower:hover .record-label {
+  fill: #ff945e;
+}
+.music:not([data-mode="off"]) #musicPower:hover .record-label {
+  fill: #8059db;
+}
+.music-wave {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  height: 17px;
+}
+.music-wave i {
+  width: 3px;
+  background: var(--blue);
+  height: 7px;
+  border-radius: 1px;
+}
+.music-wave i:nth-child(2) {
+  background: var(--coral);
+  height: 14px;
+  animation-delay: -0.32s;
+}
+.music-wave i:nth-child(3) {
+  background: var(--plum);
+  height: 10px;
+  animation-delay: -0.58s;
+}
+.music-wave i:nth-child(4) {
+  background: var(--blue);
+  height: 15px;
+  animation-delay: -0.15s;
+}
+.music-wave i:nth-child(5) {
+  background: var(--coral);
+  height: 6px;
+  animation-delay: -0.49s;
+}
+#musicMute {
+  width: 33px;
+}
+.music[data-volume="none"] #musicMute {
+  color: var(--ink-3);
+}
+#musicVolume {
+  --volume-track: linear-gradient(
+    to right,
+    var(--blue) 0 var(--level),
+    rgba(var(--surf), 0.15) var(--level) 100%
+  );
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  width: 76px;
+  height: 31px;
+  background: transparent;
+  cursor: pointer;
+  accent-color: var(--blue);
+  border-radius: 4px;
+}
+#musicVolume::-webkit-slider-runnable-track {
+  height: 5px;
+  background: var(--volume-track);
+  border-radius: 9px;
+}
+#musicVolume::-moz-range-track {
+  height: 5px;
+  background: var(--volume-track);
+  border-radius: 9px;
+}
+#musicVolume::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  box-sizing: border-box;
+  margin-top: -5px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 2px solid #191b1e;
+  background: var(--highlight);
+  box-shadow: 0 0 0 1px var(--frame);
+}
+#musicVolume::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 2px solid #191b1e;
+  background: var(--highlight);
+  box-shadow: 0 0 0 1px var(--frame);
+}
+#musicVolume:hover,
+#musicVolume:active {
+  --highlight: #ff995b;
+}
+#musicLevel {
+  font-size: 11.5px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  min-width: 35px;
+  text-align: right;
+  margin-left: 3px;
+}
+@keyframes record-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes record-wave {
+  0%,
+  100% {
+    transform: scaleY(0.36);
+  }
+  50% {
+    transform: scaleY(1.12);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .music[data-mode="on"] .record-face {
+    animation: record-spin 5.2s linear infinite;
+  }
+  .music[data-mode="on"]:not([data-volume="none"]) .music-wave i {
+    animation-name: record-wave;
+    animation-iteration-count: infinite;
+    animation-duration: 0.82s;
+    animation-timing-function: ease-in-out;
+  }
+}
+@media (max-width: 1070px) {
+  #updated {
+    display: none;
+  }
+}
+@media (max-width: 960px) {
+  .music-name {
+    display: none;
+  }
+  #musicVolume {
+    width: 65px;
+  }
+  #musicLevel {
+    display: none;
+  }
+}
+@media (max-width: 610px) {
+  .tools {
+    gap: 8px;
+  }
+  .tools #refresh {
+    width: 34px;
+    padding: 0;
+  }
+  #refresh span {
+    display: none;
+  }
+  .music {
+    height: 34px;
+    padding-right: 8px;
+  }
+  .music-wave {
+    display: none;
+  }
+  #musicPower {
+    padding: 0;
+  }
+  #musicPower::after {
+    display: none;
+  }
+  #musicMute {
+    width: 29px;
+  }
+  #musicVolume {
+    width: 62px;
+  }
+  .record {
+    width: 37px;
+    height: 37px;
+  }
+}
+@media (max-width: 460px) {
+  .brand .word {
+    display: none;
+  }
+  main header {
+    gap: 7px;
+  }
+}
+@media (max-width: 350px) {
+  #musicVolume {
+    width: 46px;
+  }
+  .tools {
+    gap: 4px;
+  }
+}
+
 .playground {
   margin: 20px 22px 26px;
   overflow: hidden;
@@ -3426,6 +3695,35 @@ footer {
 </svg>
 </div>
 <div class="tools"><span id="updated"></span>
+<div class="music" role="group" aria-label="背景音乐" data-mode="off">
+  <audio id="orbitTrack" preload="none" loop hidden src="data:audio/mpeg;base64,__ORBIT_TRACK__"></audio>
+  <button id="musicPower" type="button" aria-label="背景音乐" aria-pressed="false" title="播放背景音乐">
+    <svg class="record" viewBox="0 0 44 44" aria-hidden="true">
+      <g class="record-face">
+        <circle cx="22" cy="22" r="21" fill="#181a20" stroke="var(--inkedge)" stroke-width="1.6"/>
+        <g fill="none" stroke="#636573" stroke-width=".9">
+          <circle cx="22" cy="22" r="17.5"/><circle cx="22" cy="22" r="14.5"/>
+        </g>
+        <path fill="#fff" opacity=".23" d="M5 14A19 19 0 0 1 15 4L22 22zm34 15a19 19 0 0 1-9 10L22 22z"/>
+        <path d="M6 20a16 16 0 0 1 7-11m25 15a16 16 0 0 1-7 11" fill="none" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/>
+      </g>
+      <circle class="record-label" cx="22" cy="22" r="11.8" fill="#ffbe43"/>
+      <path class="record-play" d="M19 15.9 28.4 22 19 28.1Z" fill="#16181a" stroke="#16181a" stroke-width="1.4" stroke-linejoin="round"/>
+      <path class="record-pause" d="M19 17v10m6-10v10" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>
+    </svg>
+    <span class="music-name">音乐</span>
+    <span class="music-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+  </button>
+  <button id="musicMute" type="button" aria-label="静音" aria-pressed="false" title="静音">
+    <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 9h4l5-4v14l-5-4H3Z" fill="currentColor"/>
+      <path class="vol-one" d="M16 9q3 3 0 6"/><path class="vol-two" d="M19 6q6 6 0 12"/>
+      <path class="vol-zero" d="m16 10 5 5m0-5-5 5"/>
+    </svg>
+  </button>
+  <input aria-label="音乐音量" type="range" id="musicVolume" min="0" max="100" value="25" step="1">
+  <span aria-hidden="true" id="musicLevel">25%</span>
+</div>
 <button class="icon" id="theme" title="切换明暗主题" aria-label="切换明暗主题">◐</button><button class="solid" id="refresh" aria-label="刷新" title="刷新"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.1" fill="none"><path d="M20 10a8 8 0 1 0 0 5M20 3v7h-7"/></svg><span>刷新</span></button></div></header>
 <section class="hero">
 <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
@@ -5754,6 +6052,133 @@ function parseResult(r) {
 }
 let owner = "",
   run = 0;
+// This strip lives outside the periodically rebuilt dashboard. Only an
+// intentional press can start the embedded track, even after a page reload.
+const music = (() => {
+  const track = $("orbitTrack"),
+    power = $("musicPower"),
+    mute = $("musicMute"),
+    slider = $("musicVolume"),
+    strip = power.closest(".music"),
+    preference = "orbit.musicVolume";
+  const initial = 25;
+  let lastAudible = initial,
+    changed = 0,
+    saving = Promise.resolve(),
+    attempt = 0;
+  function setVolume(value) {
+    if (value > 0) lastAudible = value;
+    track.volume = value / 100;
+    slider.value = String(value);
+    strip.style.setProperty("--level", value + "%");
+    strip.dataset.volume = value === 0 ? "none" : value < 50 ? "low" : "high";
+    mute.setAttribute("aria-pressed", String(!value));
+    mute.title = value ? "静音" : "恢复音量至 " + lastAudible + "%";
+    slider.setAttribute("aria-valuetext", value === 0 ? "静音" : value + "%");
+    slider.title = "音量 " + value + "%";
+    $("musicLevel").textContent = value + "%";
+  }
+  let lastOwner;
+  async function loadVolume(id) {
+    if (lastOwner && lastOwner !== id) {
+      stop();
+      track.currentTime = 0;
+      changed = 0;
+      setVolume(initial);
+    }
+    lastOwner = id;
+    if (!app?.storage?.get || changed) return;
+    try {
+      const response = await app.storage.get(preference, { scope: "user" });
+      const pref = response?.value ?? response;
+      const level = pref?.level ?? pref;
+      if (
+        owner === id &&
+        !changed &&
+        Number.isInteger(level) &&
+        level >= 0 &&
+        level <= 100
+      ) {
+        if (
+          Number.isInteger(pref?.audible) &&
+          pref.audible > 0 &&
+          pref.audible <= 100
+        )
+          lastAudible = pref.audible;
+        setVolume(level);
+      }
+    } catch {
+      /* A missing preference never blocks playback. */
+    }
+  }
+  function saveVolume() {
+    const id = owner,
+      value = { level: slider.valueAsNumber, audible: lastAudible };
+    if (!id || !app?.storage?.set) return;
+    saving = saving
+      .then(async () => {
+        if (owner !== id) return;
+        const result = await app.storage.set(preference, value, {
+          scope: "user",
+        });
+        if (result?.ok === false) throw Error();
+      })
+      .catch(() => notify("音量已调整，本次未能保存"));
+  }
+  function setMode(mode) {
+    strip.dataset.mode = mode;
+    power.setAttribute("aria-pressed", String(mode !== "off"));
+    power.title =
+      mode === "off"
+        ? "播放背景音乐"
+        : mode === "opening"
+          ? "取消播放"
+          : "暂停背景音乐";
+  }
+  function stop() {
+    attempt++;
+    track.pause();
+    setMode("off");
+  }
+  power.onclick = async () => {
+    if (strip.dataset.mode !== "off") return stop();
+    const current = ++attempt;
+    setMode("opening");
+    try {
+      if (track.error) track.load();
+      await track.play();
+      if (current === attempt && !track.paused) setMode("on");
+    } catch {
+      if (current !== attempt) return;
+      stop();
+      notify("音乐未能播放，请再点一次唱片");
+    }
+  };
+  track.onpause = () => {
+    if (track.paused && strip.dataset.mode !== "off") setMode("off");
+  };
+  track.onplaying = () => {
+    if (!track.paused) setMode("on");
+  };
+  track.onerror = () => {
+    if (strip.dataset.mode === "off") return;
+    stop();
+    notify("音乐未能载入，请重新打开星轨");
+  };
+  mute.onclick = () => {
+    changed++;
+    setVolume(slider.valueAsNumber ? 0 : lastAudible);
+    saveVolume();
+  };
+  slider.oninput = () => {
+    changed++;
+    setVolume(slider.valueAsNumber);
+  };
+  slider.onchange = saveVolume;
+  window.addEventListener("pagehide", stop);
+  setVolume(initial);
+  return { loadVolume };
+})();
 
 // Rolling 30 local calendar days. Route "own" only. Costs are estimates.
 const usage = (() => {
@@ -6628,7 +7053,7 @@ async function refresh(manual = false) {
     if (owner !== me.id) {
       clearData();
       owner = me.id;
-      
+      music.loadVolume(owner);
       await Promise.all([
         loadQuotaPreferences(me.id),
         playground.loadWardrobe(me.id),

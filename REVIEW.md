@@ -6,6 +6,8 @@ One repository snapshot ships the unminified self-contained page, five demo imag
 
 ## Data flow
 
+- A single bundled MP3 is embedded in the app HTML. Playback is opt-in and loops locally. The volume preference is stored in the current viewer's personal plugin storage. The package contains no user preference values, account snapshots or device records. Test play, pause, mute and volume, then reload and check that playback waits for user interaction.
+
 - The host launches the local service on demand through .mcp.json and reclaims it when idle. Running this executable is necessary to call the installed Mira CLI and project local device, routing and usage records to the page. The service only offers list_devices, list_bots and read_quotas. There is no user-supplied command, arbitrary file path or remote-control tool in the UI.
 - The service identifies the unique Mira instance by the local port filename and invokes the local CLI. The page creates a short-lived random challenge in the viewer's private plugin storage. The service checks it and the host owner before serving data. Device identifiers in the page are hashed.
 - For attribution it reads the tail of the local outbound network operations log (up to 4 MiB). For explicitly traced operations it can inspect the originating session's tool receipts (up to 16 MiB) to match task IDs. It does not deliver chat text, command lines, account secrets or full paths to the page. The app uses assistant names, model and agent identifiers, session metadata, folder display names and estimates.
@@ -22,6 +24,8 @@ One repository snapshot ships the unminified self-contained page, five demo imag
 ## Rebuild
 
 Run `node build.mjs` in a source checkout with Node.js and Go available. The script extracts the six public PNGs from listing.html, tests the service and builds both executables. Keep the executable bit on pro.mira/orbit when tagging. Install only a complete tagged snapshot through the catalog.
+
+The source branch splits the approved MP3 into seven text files under music to fit the upload limit. The build verifies the SHA-256 digest before embedding the recording. The release tag contains the inline audio once, with no extra audio files. Rebuilding the release verifies that embedded copy directly.
 
 The page in pro.mira/ui/orbit.html is readable HTML, CSS and JavaScript with inline local media. No JS build or npm install is needed. Build the service with Go 1.23 or newer from the repository root. Only the standard library is used.
 
