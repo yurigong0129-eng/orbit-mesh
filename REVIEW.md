@@ -21,6 +21,8 @@ One repository snapshot ships the unminified self-contained page, five demo imag
 
 ## Rebuild
 
+Run `node build.mjs` in a source checkout with Node.js and Go available. The script extracts the six public PNGs from listing.html, tests the service and builds both executables. Keep the executable bit on pro.mira/orbit when tagging. Install only a complete tagged snapshot through the catalog.
+
 The page in pro.mira/ui/orbit.html is readable HTML, CSS and JavaScript with inline local media. No JS build or npm install is needed. Build the service with Go 1.23 or newer from the repository root. Only the standard library is used.
 
 ```sh
