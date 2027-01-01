@@ -1,7 +1,7 @@
 {
   "name": "orbit-mesh",
   "version": "0.1.0",
-  "description": "Orbit shows assignments, active assistants, quotas and a Bot Playground. Requires a local program for read-only summaries. Remote data on Mac may require an authorized foreground sync.",
+  "description": "Orbit shows assignments, active assistants, quotas and a Bot Playground with optional music. Requires a local program for read-only summaries. Remote data on Mac may require an authorized foreground sync.",
   "author": {
     "name": "Yuri Gong"
   },
@@ -13,7 +13,7 @@
       "displayName": "Orbit",
       "displayNameZh": "星轨",
       "icon": "pro.mira/assets/orbit.png",
-      "descriptionZh": "任务交给了谁？沿蓝线看派发，沿绿线找正在工作的助手。看会员用量与重置时间，收工逛 Bot 游乐场。需运行本机程序和服务读取摘要。Mac 可能只显示其他设备在线，远端详情依赖授权同步。",
+      "descriptionZh": "任务交给了谁？沿蓝线看派发，沿绿线找正在工作的助手。查看会员用量和重置时间，点亮唱片，逛逛 Bot 游乐场。需运行本机程序和服务读取摘要。Mac 可能只显示其他设备在线，远端详情依赖授权同步。",
       "requires": {
         "host": "local",
         "os": [
@@ -70,28 +70,28 @@
       "screenshots": [
         {
           "src": "pro.mira/assets/shot-1.png",
+          "captionZh": "一念起，群星应。沿着任务看协作，点开会员看用量。收工后，听着音乐逛一圈 Bot 游乐场。",
+          "caption": "Trace assignments, compare subscription usage and visit the Bot Playground with music."
+        },
+        {
+          "src": "pro.mira/assets/shot-2.png",
           "captionZh": "沿绿线找正在工作的设备、助手和会话，沿蓝线看谁派给了谁。",
           "caption": "Follow active devices, assistants and sessions across your network."
         },
         {
-          "src": "pro.mira/assets/shot-2.png",
+          "src": "pro.mira/assets/shot-3.png",
           "captionZh": "设计先交稿，文案随后返回。沿着编号，回看这轮协作。",
           "caption": "Trace both assignments and returns in the same turn."
         },
         {
-          "src": "pro.mira/assets/shot-3.png",
+          "src": "pro.mira/assets/shot-4.png",
           "captionZh": "切换本空间或全部空间。近 30 天用量值多少钱，和月费一比就知道。",
           "caption": "Compare 30-day estimated usage with subscription costs by space."
         },
         {
-          "src": "pro.mira/assets/shot-4.png",
+          "src": "pro.mira/assets/shot-5.png",
           "captionZh": "看清各家会员的剩余和重置时间。反重力分开显示 Gemini 与 Claude / GPT。",
           "caption": "See remaining quota and reset times by provider and pool."
-        },
-        {
-          "src": "pro.mira/assets/shot-5.png",
-          "captionZh": "协作结束，助手们回到乐园。每页选 1–5 位，看看下一组在玩什么。",
-          "caption": "Meet your bots in the playground, one to five at a time."
         }
       ]
     }
