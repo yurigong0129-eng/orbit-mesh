@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "orbit-local": {
+      "command": "${PLUGIN_ROOT}/pro.mira/orbit",
+      "args": [
+        "serve"
+      ]
+    }
+  }
+}
