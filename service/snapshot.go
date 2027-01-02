@@ -45,7 +45,14 @@ func localHistory(n Network) Result {
 	accounts = withGrokUsage(accounts, usage)
 	q := quotaView(accounts, space, credit, relay, models, n)
 	q["usage"] = usageView(stats, accounts)
-	return Result{Quotas: q, OS: runtime.GOOS, At: ms()}
+	r := Result{Quotas: q, OS: runtime.GOOS, At: ms()}
+	if q["accounts"] != true && obj(q["usage"]) == nil && q["personal"] != true && q["space"] != true && q["platform"] != true {
+		return Result{Error: "暂时未读到本机额度和用量"}
+	}
+	if q["accounts"] != true || obj(q["usage"]) == nil {
+		r.Note = "本机额度或用量不完整"
+	}
+	return r
 }
 
 // Grok's subscription is reported by the usage panel even when there is no

@@ -24,7 +24,7 @@ type M = map[string]any
 
 var plugin = "orbit-mesh@direct"
 
-const version = "0.1.1"
+const version = "0.1.2"
 
 // Bind the private storage challenge to the installed copy. A catalog
 // installation must never borrow the development copy's authorization.
@@ -112,7 +112,7 @@ func setup() bool {
 		}
 		p := v[6 : len(v)-6]
 		n, e := strconv.Atoi(p)
-		if e == nil && n > 0 && n < 65536 {
+		if e == nil && n > 0 && n <= 65535 && p == strconv.Itoa(n) && x.Type().IsRegular() {
 			if port != "" {
 				return false
 			}
@@ -144,8 +144,25 @@ func cli(args ...string) M {
 	cmd.WaitDelay = 1 * time.Second
 	b, e := cmd.Output()
 	if args[0] == "spaces" && e != nil {
+		// A structured refusal wins over a generic diagnostic on stderr.
+		var reply M
+		if json.Unmarshal(bytes.TrimPrefix(bytes.TrimSpace(b), []byte{239, 187, 191}), &reply) == nil {
+			for _, x := range arr(reply["results"]) {
+				if x["status"] == "refused" || x["status"] == "skipped" {
+					return reply
+				}
+			}
+		}
 		if ex, ok := e.(*exec.ExitError); ok {
 			message := strings.ToLower(string(ex.Stderr))
+			for _, reason := range []string{"refused", "forbidden", "not_allowed", "not allowed", "denied", "unauthorized"} {
+				if strings.Contains(message, reason) {
+					return M{"orbitStatus": "denied"}
+				}
+			}
+			if ctx.Err() == context.DeadlineExceeded {
+				return M{"orbitStatus": "timeout"}
+			}
 			if strings.Contains(message, "could not tell which program is asking") {
 				return M{"orbitStatus": "caller"}
 			}
@@ -431,7 +448,11 @@ func respond(q M) M {
 }
 func main() {
 	ok := setup()
-	if len(os.Args) == 2 && ok && (os.Args[1] == "sync" || os.Args[1] == "watch") {
+	if len(os.Args) == 2 && (os.Args[1] == "sync" || os.Args[1] == "watch") {
+		if !ok {
+			fmt.Fprintln(os.Stderr, "未找到唯一可用的 Mira 实例或插件安装位置，请核对本机 Mira 与星轨安装。")
+			os.Exit(1)
+		}
 		foreground()
 		return
 	}

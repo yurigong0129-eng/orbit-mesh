@@ -1,45 +1,63 @@
 package main
 
-import "sync"
+import (
+	"sync"
+	"time"
+)
 
-// A native service can't acquire a conversation midway through its lifetime.
-// Don't repeat rejected probes on every tile and every refresh.
+// Share in-flight checks. Cache only missing caller context, by target,
+// for a bounded time. Never cache authorization or invent an identity.
 type probeJob struct {
 	done chan struct{}
 	info M
 }
-
-var probe struct {
-	pending map[string]*probeJob
+type probeWait struct {
+	reason string
+	until  time.Time
+}
+type statusProbe struct {
 	sync.Mutex
-	blocked string
+	pending map[string]*probeJob
+	wait    map[string]probeWait
 }
 
+var probe statusProbe
+
 func networkStatus(target string) M {
-	probe.Lock()
-	if probe.blocked != "" {
-		defer probe.Unlock()
-		return M{"orbitStatus": probe.blocked}
+	return probe.check(target, time.Now, func() M { return cli("spaces", "status", "--on", target) })
+}
+func (p *statusProbe) check(target string, clock func() time.Time, run func() M) M {
+	p.Lock()
+	now := clock()
+	for id, w := range p.wait {
+		if !now.Before(w.until) {
+			delete(p.wait, id)
+		}
 	}
-	if j := probe.pending[target]; j != nil {
-		probe.Unlock()
+	if w, ok := p.wait[target]; ok {
+		p.Unlock()
+		return M{"orbitStatus": w.reason}
+	}
+	if j := p.pending[target]; j != nil {
+		p.Unlock()
 		<-j.done
 		return j.info
 	}
-	if probe.pending == nil {
-		probe.pending = make(map[string]*probeJob)
+	if p.pending == nil {
+		p.pending = make(map[string]*probeJob)
+		p.wait = make(map[string]probeWait)
 	}
 	j := &probeJob{done: make(chan struct{})}
-	probe.pending[target] = j
-	probe.Unlock()
-	info := cli("spaces", "status", "--on", target)
-	probe.Lock()
-	defer probe.Unlock()
+	p.pending[target] = j
+	p.Unlock()
+	info := run()
+	p.Lock()
+	defer p.Unlock()
 	j.info = info
-	delete(probe.pending, target)
+	delete(p.pending, target)
 	close(j.done)
-	if s := str(info["orbitStatus"]); s == "noConversation" || s == "caller" {
-		probe.blocked = s
+	if s := str(info["orbitStatus"]); (s == "noConversation" || s == "caller") && readFailure(info, target) != readRefused {
+		p.wait[target] = probeWait{s, clock().Add(time.Minute)}
 	}
 	return info
 }
@@ -65,6 +83,9 @@ func readOnDemand(n Network, id string, last Result, now int64, status func(stri
 		}
 		return Result{Error: reason}
 	}
+	if readFailure(info, id) == readRefused {
+		return denied
+	}
 	for _, x := range arr(info["results"]) {
 		if x["nodeId"] != id {
 			continue
@@ -75,8 +96,11 @@ func readOnDemand(n Network, id string, last Result, now int64, status func(stri
 			if fresh.Error == "" && fresh.At > 0 {
 				return fresh
 			}
-			if fresh.Error == "未取得授权摘要 · refused" {
+			switch fresh.Error {
+			case readRefused:
 				return denied
+			case instanceError, missingCaller, missingSession, readTimeout, "无法确定系统类型":
+				return fallback(fresh.Error)
 			}
 			return fallback("本次未取得组网摘要")
 		case "refused", "skipped":
@@ -95,6 +119,17 @@ func readOnDemand(n Network, id string, last Result, now int64, status func(stri
 		if last.At == 0 {
 			return Result{Error: "设备在线，等待本人终端或已授权会话首次同步"}
 		}
+		// The page's missing session does not tell us whether a separate
+		// foreground watch is running. Keep the original sample clock.
+		if last.Bots != nil && last.Quotas == nil {
+			if now-last.At < 90000 {
+				return fallback("已读取最近的助手摘要。页面无组网会话，以采样时间为准")
+			}
+			return fallback("助手摘要已满 90 秒，活动高亮已失效。请检查前台同步")
+		}
+		if last.Quotas != nil && last.Bots == nil {
+			return fallback("已保留上次用量摘要。页面无组网会话，请核对用量采样时间")
+		}
 		return fallback("正在显示最近的同步结果。请在本人终端或已授权会话中继续同步")
 	case "timeout":
 		return fallback("同步超时")
@@ -107,6 +142,9 @@ func onDemand(n Network, id string, k part) Result {
 		return old
 	}
 	r := readOnDemand(n, id, old, ms(), networkStatus, func(n Network, id string, facts M) Result { return project(n, id, facts, k) })
+	if r.At > 0 && ms()-r.At >= maxAge.Milliseconds() {
+		return Result{Error: expiredDetail}
+	}
 	r = mergeRefresh(k, old, r, ms())
 	if r.Error == "" && r.At > old.At {
 		if !storeSample(n, id, k, r) {

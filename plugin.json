@@ -1,6 +1,6 @@
 {
   "name": "orbit-mesh",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Orbit shows assignments, active assistants, quotas and a Bot Playground with optional music. Requires a local program for read-only summaries. Remote details require a Mira-authorized sync on both Windows and Mac.",
   "author": {
     "name": "Yuri Gong"

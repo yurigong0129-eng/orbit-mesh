@@ -4180,8 +4180,7 @@ function botMatch(b) {
     (!filter ||
       (filter === "online" && b.d.state === "online") ||
       (filter === "low" && b.quotas.some(low)) ||
-      (filter === "running" && b.running) ||
-      filter === b.state)
+      (filter === "running" ? freshActivity(b.d) && b.running : filter === b.state))
   );
 }
 function summary() {
@@ -4190,9 +4189,10 @@ function summary() {
     warn = bots.filter((b) => b.quotas.some(low)).length,
     read = nodes.filter((d) => d.b?.read).length,
     qread = nodes.filter((d) => d.q?.accounts).length;
-  const active = nodes
-    .flatMap((d) => d.sessions)
-    .filter((s) => s.state === "running").length;
+  const current = nodes.filter((d) => d.b?.read && freshActivity(d));
+  const active = current.length
+    ? current.flatMap((d) => d.sessions).filter((s) => s.state === "running").length
+    : "—";
   $("summary").innerHTML = nodes.length
     ? '<div class="headline"><button class="stat" title="查看在线设备" data-act="stat" data-val="0"><b class="speed">' +
       count +
@@ -4218,20 +4218,21 @@ function summary() {
         !d.pending &&
         (d.problem ||
           d.qProblem ||
+          (!d.here && d.at && !freshActivity(d)) ||
           d.state !== "online" ||
           !d.allowed ||
           !d.b?.read ||
           (!d.ticket && !d.q?.accounts)),
     )
-    .map((d) => d.name + " · " + (error(d) || d.qProblem || "额度读取不全"));
+    .map((d) => d.name + " · " + (error(d) || d.qProblem || (!d.here && d.at && !freshActivity(d) ? "活动待更新，当前状态未知" : "额度读取不全")));
   $("coverage").innerHTML = fatal
     ? ""
     : nodes.length
-      ? '<div class="syncnote"><button data-act="info"><span class="chipdot"></span>助手 ' +
-        read +
+      ? '<div class="syncnote"><button data-act="info"><span class="chipdot"></span>近期助手 ' +
+        current.length +
         "/" +
         nodes.length +
-        " 台　·　额度 " +
+        " 台　·　已读额度 " +
         qread +
         "/" +
         nodes.length +
@@ -4288,6 +4289,7 @@ function pcMark(d) {
   return '<svg class="pcmark" viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="3" width="30" height="21" rx="3" fill="currentColor"/><path fill="var(--surface-solid)" d="M4 6h24v14H4z"/><path d="M12 23h8v4h5v2H7v-2h5" fill="currentColor"/><path d="M8 15l5-5 5 5 6-6" stroke="var(--blue)" stroke-width="2.5" fill="none"/></svg>';
 }
 function render() {
+  scheduleExpiry();
   const focus = document.activeElement,
     sel = focus?.dataset?.open || "",
     act = focus?.dataset?.act;
@@ -4413,7 +4415,8 @@ function freshActivity(d) {
   return (
     d.state === "online" &&
     !d.problem &&
-    (d.here || (d.at && Math.abs(Date.now() - d.at) < 90000))
+    d.allowed && !d.denied &&
+    sampleValid(d.at) && Date.now() - d.at < 90000
   );
 }
 function activityBadge(d, on) {
@@ -4451,7 +4454,7 @@ function botLine(b) {
     esc(b.name) +
     '</strong></div><small class="crop">' +
     esc(label(b)) +
-    (b.running ? " · 运行 " + b.running : "") +
+    (b.running && freshActivity(b.d) ? " · 运行 " + b.running : "") +
     '</small></div><div class="right">' +
     (b.current
       ? (low(b.current) ? pill("额度低", "amber bot-low") : "") +
@@ -4487,7 +4490,7 @@ function listing(d) {
           search ||
           b.state !== "idle" ||
           nodes.some((peer) =>
-            peer.sessions.some((s) => s.via === b && s.state === "running"),
+            freshActivity(peer) && peer.sessions.some((s) => s.via === b && s.state === "running"),
           )),
     )
     .sort((a, b) => b.running - a.running);
@@ -4651,9 +4654,8 @@ function dispatchGroups() {
         !e.pending &&
         remote?.originOp === e.op &&
         remote.state === "running" &&
-        !peer.problem &&
-        peer.at >= e.sent &&
-        Date.now() - peer.at < 90000;
+        freshActivity(peer) &&
+        peer.at >= e.sent;
       const key = origin.key + "/" + e.turn + "/" + (e.batch || "");
       if (!grouped.has(key)) grouped.set(key, { origin, requests: [] });
       const group = grouped.get(key);
@@ -4902,7 +4904,7 @@ function routes() {
               ? "会话最近调用 " + time(s.calls.ts)
               : "未关联到调用记录") +
             "</p></div>" +
-            glyph(s.state) +
+            (activityBadge(s.d, s.state === "running") || glyph(s.state)) +
             "</button>",
         );
       }
@@ -5360,7 +5362,7 @@ function detail(id, focus = true) {
     openId = id;
     el.hidden = false;
     el.innerHTML =
-      '<div class="hrow"><h2>同步组网摘要</h2><button class="icon" aria-label="关闭详情" data-act="close">×</button></div><h3>刷新频率</h3><p>页面可见时约每 15 秒检查助手和会话，约每 5 分钟检查额度和近 30 天用量。两项分开显示采样时间。</p><h3>其他电脑</h3><p>Windows 和 Mac 都需要 Mira 组网授权。若只看到在线状态，请在本人已授权的 Mira 会话中运行星轨同步，再点刷新。关掉页面后不会自动同步。</p><p>远端状态超过 90 秒停止高亮，详情超过 1 小时或设备离线时隐藏。缺少数据不会按零计算。</p><h3>各设备最近采样</h3>' +
+      '<div class="hrow"><h2>同步组网摘要</h2><button class="icon" aria-label="关闭详情" data-act="close">×</button></div><h3>刷新频率</h3><p>页面可见时约每 15 秒检查助手和会话，约每 5 分钟检查额度和近 30 天用量。两项分开显示采样时间。</p><h3>其他电脑</h3><p>Windows 和 Mac 都需要 Mira 组网授权。面板会尝试读取在线设备。若提示缺少会话，请在本机已授权的 Mira 终端进入星轨的 pro.mira 目录，Mac 运行 ./orbit sync，Windows 运行 .\\orbit.exe sync。持续同步可改用 watch 并保留终端。关闭面板后插件不会自行常驻。</p><p>远端状态超过 90 秒停止高亮，详情超过 1 小时或设备离线时隐藏。缺少数据不会按零计算。</p><h3>各设备最近采样</h3>' +
       nodes
         .map(
           (d) =>
@@ -5368,10 +5370,11 @@ function detail(id, focus = true) {
             esc(d.name) +
             "</span><b>" +
             "助手 " + (d.at ? time(d.at, false) : "—") +
-            "　用量 " + (d.qAt ? time(d.qAt, false) : d.ticket ? "读取中" : "—") +
+            "　用量 " + (d.qAt && d.q?.usage ? time(d.qAt, false) : d.ticket ? "读取中" : "—") +
             "</b></div>" +
             '<p class="sub">' + esc(
-              [...new Set([error(d) || d.syncNote, d.qProblem || d.qNote].filter(Boolean))].join(" · ") ||
+              [error(d) || d.syncNote || (!d.here && d.at && !freshActivity(d) ? "仅显示历史采样" : ""),
+               d.qProblem || d.qNote].map((msg, i) => msg ? (i ? "用量 · " : "活动 · ") + msg : "").filter(Boolean).join("　") ||
               (d.at ? "已读取" : "等待首次采样")
             ) + "</p>",
         )
@@ -5400,7 +5403,7 @@ function detail(id, focus = true) {
       pair("助手", d.b?.read ? d.bots.length : null) +
       pair(
         "运行中",
-        d.b ? d.sessions.filter((s) => s.state === "running").length : null,
+        d.b && freshActivity(d) ? d.sessions.filter((s) => s.state === "running").length : null,
       ) +
       pair("采集时间", time(d.at)) +
       "<h3>助手</h3>" +
@@ -5452,7 +5455,7 @@ function detail(id, focus = true) {
       (b.sharedGemini
         ? pair("显示依据", "同设备同模型的 Gemini 共享会员")
         : "") +
-      pair("运行中", b.running) +
+      pair("运行中", freshActivity(d) ? b.running : null) +
       (b.sharedGemini
         ? "<h3>关联额度 · Gemini 共享会员</h3>"
         : "<h3>关联额度 · 按配置匹配</h3>") +
@@ -5632,7 +5635,7 @@ function graph(el) {
         label(b),
         glyph(b.state),
         "<small>" +
-          (b.running
+          (b.running && freshActivity(d)
             ? "运行 " + b.running + " 项"
             : b.current
               ? amount(b.current)
@@ -5667,8 +5670,7 @@ function graph(el) {
           ? "读取中"
           : d.bots.length +
             " 个 Bot · " +
-            d.sessions.filter((s) => s.state === "running").length +
-            " 个会话运行中"),
+            (freshActivity(d) ? d.sessions.filter((s) => s.state === "running").length + " 个会话运行中" : "当前状态未知")),
       online(d),
       '<div class="flex">' +
         (os[d.os] ? "<small>" + os[d.os] + "</small>" : "") +
@@ -6898,11 +6900,11 @@ const playground = (() => {
     destinations = positions.map((_, i) => (i + 1) % positions.length);
   }
   function duty(b) {
-    if (b.d.problem || (!b.d.b?.complete && b.state === "idle"))
+    if (!freshActivity(b.d) || (!b.d.b?.complete && b.state === "idle"))
       return "状态未知";
     if (b.state === "idle")
       return nodes.some((d) =>
-        d.sessions.some((s) => s.via === b && s.state === "running"),
+        freshActivity(d) && d.sessions.some((s) => s.via === b && s.state === "running"),
       )
         ? "协调中"
         : "";
@@ -7036,11 +7038,43 @@ const playground = (() => {
 })();
 
 function clearData() {
+  clearTimeout(expiryTimer);
   usage.close();
   nodes = [];
   last = 0;
   scope = "";
   closeDetail();
+}
+let expiryTimer;
+function scheduleExpiry() {
+  clearTimeout(expiryTimer);
+  if (document.hidden) return;
+  const now = Date.now();
+  let next = Infinity, removed = false;
+  for (const d of nodes) {
+    if (d.at && !sampleValid(d.at)) {
+      d.b = null;
+      d.at = 0;
+      d.problem = "活动已过期，等待同步";
+      removed = true;
+    }
+    if (d.qAt && !sampleValid(d.qAt)) {
+      d.q = null;
+      d.qAt = d.qNext = 0;
+      d.qProblem = "用量已过期，等待同步";
+      removed = true;
+    }
+    if (d.at) next = Math.min(next, d.at + (now - d.at < 90000 ? 90000 : 3600000));
+    if (d.qAt) next = Math.min(next, d.qAt + 3600000);
+  }
+  if (removed) {
+    usage.close();
+    if (openId && openId !== "sync") closeDetail();
+    prepareNetwork();
+  }
+  if (Number.isFinite(next)) expiryTimer = setTimeout(() => {
+    if (!document.hidden) render();
+  }, Math.max(1, next - Date.now()));
 }
 const activityInterval = 15000, usageInterval = 300000;
 const sampleValid = (at) => Number.isFinite(at) && at > 0 &&
@@ -7054,7 +7088,7 @@ function denyDevice(d, message) {
   d.qProblem = d.qNote = d.syncNote = "";
   d.denied = true;
   usage.close();
-  if (openId && openId !== "info") closeDetail();
+  if (openId && openId !== "sync") closeDetail();
 }
 async function collect(read, op, id) {
   try {
@@ -7074,18 +7108,26 @@ async function refreshUsage(read, id, ticket) {
     denyDevice(d, result.error);
   } else if (result.error || !result.data || !sampleValid(result.at)) {
     d.qProblem = result.error || "暂未读到有效用量";
-    d.qNext = Date.now() + 60000;
+    d.qNext = Date.now() + (d.here ? 60000 : activityInterval);
     if (!sampleValid(d.qAt) || (result.data && !sampleValid(result.at)) || /超过 1 小时/.test(d.qProblem)) {
       d.q = null;
       d.qAt = 0;
     }
   } else {
+    if (d.qAt > result.at && sampleValid(d.qAt)) {
+      d.qProblem = "忽略早于本机缓存的用量采样";
+      d.qNext = Date.now() + activityInterval;
+      render();
+      return;
+    }
     d.q = result.data;
     d.qAt = result.at;
     d.os ||= result.os;
     d.qNote = result.syncNote || "";
-    d.qProblem = "";
-    d.qNext = Math.max(Date.now() + 60000, d.qAt + usageInterval);
+    const partial = !d.q.accounts || !d.q.usage;
+    d.qProblem = !d.q.accounts ? "本次未取得额度" : !d.q.usage ? "本次未取得近 30 天用量" : "";
+    const retry = Date.now() + (d.here ? 60000 : activityInterval);
+    d.qNext = partial ? retry : Math.max(retry, d.qAt + usageInterval);
   }
   prepareNetwork();
   render();
@@ -7157,7 +7199,7 @@ async function refresh(manual = false) {
     if (!previous.length) fitNext = true;
     if (previous.some((o) => (o.b || o.q) && !nodes.some((d) => d.id === o.id && d.pending))) {
       usage.close();
-      if (openId && openId !== "info") closeDetail();
+      if (openId && openId !== "sync") closeDetail();
     }
     for (const d of nodes)
       if (!d.here && (!d.allowed || d.state === "offline"))
@@ -7180,6 +7222,13 @@ async function refresh(manual = false) {
             d.at = 0;
           }
         } else {
+          if (d.at > bots.at && sampleValid(d.at)) {
+            d.problem = "忽略早于本机缓存的活动采样";
+            render();
+            return;
+          }
+          // A foreground sync may have just populated both streams.
+          if (!d.here && !d.at && !d.qAt && d.qProblem) d.qNext = 0;
           Object.assign(d, {
             os: bots.os, b: bots.data, at: bots.at,
             syncNote: bots.syncNote || "", problem: "",

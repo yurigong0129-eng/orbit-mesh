@@ -17,7 +17,7 @@ func TestWatchDoesNotWaitForUsage(t *testing.T) {
 	end := make(chan struct{})
 	calls := make(chan part, 100)
 	go func() {
-		watchStreams(a.C, q.C, func(k part) bool {
+		watchStreams(a.C, q.C, func(k part) watchResult {
 			if k == activity {
 				<-started
 			}
@@ -25,9 +25,9 @@ func TestWatchDoesNotWaitForUsage(t *testing.T) {
 			if k == history {
 				close(started)
 				<-unblock
-				return false
+				return watchResult{}
 			}
-			return true
+			return watchResult{keep: true}
 		})
 		close(end)
 	}()
@@ -168,4 +168,50 @@ func TestOwnerReadOnly(t *testing.T) {
 		fns = append(fns, func() { check(id) })
 	}
 	parallel(fns...)
+}
+
+// Run only activity ticks until the check is complete. No second
+// five-minute tick can accidentally satisfy an early retry expectation.
+func TestWatchUsageRecovery(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		first watchResult
+		want  int
+	}{
+		{"missing", watchResult{keep: true, missingFrame: true}, 2},
+		{"denied", watchResult{}, 1},
+		{"other", watchResult{keep: true}, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tick := time.NewTicker(2 * time.Millisecond)
+			defer tick.Stop()
+			var attempts int
+			var ticks int
+			done := make(chan struct{})
+			started := make(chan struct{})
+			go func() {
+				defer close(done)
+				watchStreams(tick.C, nil, func(k part) watchResult {
+					if k == history {
+						attempts++
+						if attempts == 1 {
+							close(started)
+						}
+						return tc.first
+					}
+					<-started
+					ticks++
+					return watchResult{keep: ticks < 12}
+				})
+			}()
+			select {
+			case <-done:
+				if attempts != tc.want {
+					t.Fatalf("usage attempts=%d want=%d", attempts, tc.want)
+				}
+			case <-time.After(3 * time.Second):
+				t.Fatal("watch did not stop")
+			}
+		})
+	}
 }

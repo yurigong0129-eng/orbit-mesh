@@ -1,4 +1,11 @@
-# Review notes · 0.1.1
+# Review notes · 0.1.2
+
+## Stability changes
+
+- Resolve one numeric port from local-*.token filenames on both hosts, without reading token contents. Missing or ambiguous instance markers stop the read.
+- A missing session or caller holds status checks for that peer for one minute. The next due request rechecks through Mira. Explicit refusal hides both streams. This does not grant a background identity.
+- If watch misses a network membership frame during a usage tick, allow one additional attempt on an activity tick. Verify owner and membership again. No automatic replay of rejected remote commands.
+- Remote activity leaves the live counts at 90 seconds. Old details expire per stream at one hour. A delayed usage reply must match a still-authorized device ticket. The managed service is on demand, with idleSec 120. No OS scheduler, additional runtime, or external service is installed.
 
 ## Installation
 

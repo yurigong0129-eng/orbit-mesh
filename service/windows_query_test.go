@@ -51,3 +51,15 @@ func TestExpiredDetailsAndDenials(t *testing.T) {
 		t.Fatal("denial must override the previous reason")
 	}
 }
+
+// Get-ChildItem can autoload a Windows PowerShell module. With EncodedCommand,
+// the progress stream then adds CLIXML to Mira's combined process output.
+func TestWindowsNoProgressBeforePortDiscovery(t *testing.T) {
+	for _, script := range []string{winRead, winHistory} {
+		p := strings.Index(script, `$ProgressPreference="SilentlyContinue"`)
+		d := strings.Index(script, "Get-ChildItem")
+		if p < 0 || d < 0 || p >= d {
+			t.Fatal("progress can corrupt Windows response before instance detection")
+		}
+	}
+}
